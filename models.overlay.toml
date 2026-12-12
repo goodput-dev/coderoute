@@ -1,0 +1,156 @@
+# Curated model facts that no upstream API exposes.
+#
+# The catalog merges, in precedence order: OpenRouter `/models`, OpenRouter
+# per-provider endpoints, Ollama Cloud `/api/tags` + `/api/show`, then this file,
+# then statistics measured from our own traces. This file wins over the provider
+# APIs because it carries facts they do not publish — and loses to measurement,
+# because an observation beats a declaration.
+#
+# Everything here is a *declared* fact. Measured facts live in the trace store
+# and are never written back here; keeping them apart is the point of the
+# declared/measured split on ModelCard. A declared context window is a contract;
+# a measured latency is a sample. Averaging them yields a number that is neither.
+#
+# ---------------------------------------------------------------------------
+# Cache parameters matter more than they look
+# ---------------------------------------------------------------------------
+#
+# `min_prefix_tokens` is the shortest prefix that will actually cache. Below it, a
+# `cache_control` breakpoint is accepted and silently does nothing — no error, no
+# warning, just no saving. Critically it is **not monotonic across model
+# generations**: observed values range over 512 / 1024 / 2048 / 4096, and a newer
+# model can require *fewer* tokens than an older one. That is why it is a
+# per-model field rather than a global constant: a constant would mispredict for
+# whole families at once, and the failure is invisible.
+#
+# `write_multiplier` / `read_multiplier` drive the switch-hysteresis arithmetic
+# in the router. They are multipliers on base input price.
+#
+# `lookback_blocks` is how far back a breakpoint searches for a prior entry. A
+# turn that appends more content blocks than this without an intermediate
+# breakpoint misses the cache with no error — which is exactly what a long
+# agentic turn full of tool_use/tool_result pairs does.
+
+# ---------------------------------------------------------------------------
+# Defaults applied to any model this file does not mention.
+# ---------------------------------------------------------------------------
+#
+# Deliberately pessimistic. An unmapped model must never be credited with
+# savings or guarantees it cannot deliver, so it is assumed to have no prompt
+# cache and an unestablished data policy — and `unknown` never satisfies a
+# zero-data-retention requirement.
+
+[defaults]
+data_policy = "unknown"
+tool_call_reliability = "unknown"
+
+[defaults.cache]
+supported = false
+min_prefix_tokens = 4294967295
+write_multiplier = 1.0
+read_multiplier = 1.0
+max_breakpoints = 0
+lookback_blocks = 0
+
+# ---------------------------------------------------------------------------
+# Family-level overlays.
+# ---------------------------------------------------------------------------
+#
+# Keyed by family rather than by exact model id so a newly released sibling
+# inherits sane values instead of silently falling back to `defaults`. Exact-id
+# entries below override these.
+#
+# NOTE (M1): every value in this file is unverified until the catalog fetch lands
+# and `coderoute models --diff` can be run against the live APIs. They are
+# starting points chosen to fail safe, not measurements. Anything that turns out
+# to be wrong should show up as a cache_read_rate collapse in the bench, which is
+# precisely the alarm the M5 cache-preservation property exists to raise.
+
+[family.anthropic]
+data_policy = "deny"
+tool_call_reliability = "a"
+
+[family.anthropic.cache]
+supported = true
+min_prefix_tokens = 1024
+# 1.25x to write a 5-minute entry; 2.0x for a 1-hour entry. Break-even is two
+# reads at 5 minutes, three at an hour.
+write_multiplier = 1.25
+read_multiplier = 0.1
+max_breakpoints = 4
+lookback_blocks = 20
+
+[family.openai]
+data_policy = "unknown"
+tool_call_reliability = "a"
+
+[family.openai.cache]
+supported = true
+min_prefix_tokens = 1024
+write_multiplier = 1.0
+read_multiplier = 0.5
+max_breakpoints = 0
+lookback_blocks = 0
+
+# Ollama Cloud serves open-weight models. Prompt caching is not an advertised,
+# priced feature the way it is on the frontier APIs, so it is assumed absent
+# until measured — which also means the router will not credit an Ollama route
+# with a cached-prefix discount it cannot actually earn.
+[family.ollama]
+data_policy = "unknown"
+tool_call_reliability = "unknown"
+
+[family.ollama.cache]
+supported = false
+min_prefix_tokens = 4294967295
+write_multiplier = 1.0
+read_multiplier = 1.0
+max_breakpoints = 0
+lookback_blocks = 0
+
+# Hetzner states that request and response content is not retained; only timestamps and token counts
+# needed for usage tracking and future billing are kept. The API is free while experimental and publishes
+# no per-token price, so no price is invented here. Prompt caching is likewise not advertised.
+[family.hetzner]
+data_policy = "deny"
+tool_call_reliability = "unknown"
+
+[model."hetzner:DeepSeek-V4-Flash-0731"]
+context_window = 512000
+supports_vision = false
+
+[model."hetzner:GLM-5.2-NVFP4"]
+context_window = 512000
+supports_vision = false
+
+[model."hetzner:Kimi-K2.7-Code"]
+context_window = 262144
+supports_vision = true
+
+[model."hetzner:Qwen/Qwen3.6-35B-A3B-FP8"]
+context_window = 262144
+supports_vision = true
+
+# ---------------------------------------------------------------------------
+# Per-model overrides.
+# ---------------------------------------------------------------------------
+#
+# Populated in M1 from the live catalogue, and thereafter whenever a specific
+# model diverges from its family. Left empty rather than guessed: a wrong
+# per-model figure here is worse than an absent one, because it looks
+# authoritative.
+
+# Example of the shape, commented out until verified:
+#
+# [model."openrouter:anthropic/claude-opus-4-8"]
+# data_policy = "deny"
+# tool_call_reliability = "a"
+# tokenizer_family = "claude-opus-47"
+#
+# [model."openrouter:anthropic/claude-opus-4-8".cache]
+# supported = true
+# min_prefix_tokens = 1024
+# write_multiplier = 1.25
+# read_multiplier = 0.1
+# max_breakpoints = 4
+# lookback_blocks = 20

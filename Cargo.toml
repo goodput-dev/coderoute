@@ -1,0 +1,99 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/coderoute-core",
+    "crates/coderoute-tenant",
+    "crates/coderoute-catalog",
+    "crates/coderoute-ingress",
+    "crates/coderoute-egress",
+    "crates/coderoute-fingerprint",
+    "crates/coderoute-router",
+    "crates/coderoute-cache",
+    "crates/coderoute-loop",
+    "crates/coderoute-store",
+    "crates/coderoute-learn",
+    "crates/coderoute-corpus",
+    "crates/coderoute-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0"
+repository = "https://github.com/goodput-dev/coderoute"
+homepage = "https://goodput.dev"
+authors = ["Goodput"]
+publish = false
+
+[workspace.dependencies]
+aho-corasick = "1"
+# Internal
+coderoute-core = { path = "crates/coderoute-core" }
+coderoute-tenant = { path = "crates/coderoute-tenant" }
+coderoute-catalog = { path = "crates/coderoute-catalog" }
+coderoute-ingress = { path = "crates/coderoute-ingress" }
+coderoute-egress = { path = "crates/coderoute-egress" }
+coderoute-fingerprint = { path = "crates/coderoute-fingerprint" }
+coderoute-router = { path = "crates/coderoute-router" }
+coderoute-cache = { path = "crates/coderoute-cache" }
+coderoute-loop = { path = "crates/coderoute-loop" }
+coderoute-store = { path = "crates/coderoute-store" }
+coderoute-learn = { path = "crates/coderoute-learn" }
+coderoute-corpus = { path = "crates/coderoute-corpus" }
+
+# Async runtime
+tokio = { version = "1", features = ["full"] }
+tokio-stream = "0.1"
+futures = "0.3"
+async-trait = "0.1"
+
+# HTTP server
+axum = { version = "0.8", features = ["json", "macros"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["trace", "limit"] }
+http = "1"
+http-body-util = "0.1"
+bytes = "1"
+
+# HTTP client
+reqwest = { version = "0.12", default-features = false, features = [
+    "json",
+    "stream",
+    "rustls-tls",
+    "gzip",
+] }
+
+# Serialization. `preserve_order` is load-bearing: prefix caching is a
+# byte-exact match, so JSON key order must be deterministic end to end.
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+toml = "0.8"
+
+# Hashing / fingerprinting
+blake3 = "1"
+
+# Storage
+rusqlite = { version = "0.32", features = ["bundled", "serde_json"] }
+
+# Tokenizer estimation
+tiktoken-rs = "0.6"
+
+# CLI
+clap = { version = "4", features = ["derive", "env"] }
+
+# Observability
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+# Errors / utilities
+thiserror = "2"
+anyhow = "1"
+uuid = { version = "1", features = ["v4", "serde"] }
+time = { version = "0.3", features = ["formatting", "parsing", "macros"] }
+dashmap = "6"
+rand = "0.8"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

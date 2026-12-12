@@ -1,0 +1,38 @@
+[package]
+name = "coderoute-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+homepage.workspace = true
+publish.workspace = true
+description = "coderoute command-line interface."
+
+[[bin]]
+name = "coderoute"
+path = "src/main.rs"
+
+[dependencies]
+coderoute-corpus.workspace = true
+coderoute-core.workspace = true
+coderoute-catalog.workspace = true
+coderoute-egress.workspace = true
+coderoute-cache.workspace = true
+coderoute-fingerprint.workspace = true
+coderoute-router.workspace = true
+coderoute-ingress.workspace = true
+coderoute-learn.workspace = true
+coderoute-store.workspace = true
+coderoute-tenant.workspace = true
+
+anyhow.workspace = true
+clap.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+time.workspace = true
+toml.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

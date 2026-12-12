@@ -1,0 +1,8 @@
+{
+  "id": "durable-work-queue",
+  "description": "Complete a durable SQLite work queue with idempotency, dependencies, atomic leases, retries, recovery, and a JSON CLI.",
+  "prompt_file": "prompt.md",
+  "verify_cmd": "python3 -m unittest discover -s tests -p 'test_*.py' -q",
+  "timeout": 1800,
+  "verify_timeout": 180
+}

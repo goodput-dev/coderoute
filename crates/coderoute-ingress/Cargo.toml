@@ -1,0 +1,36 @@
+[package]
+name = "coderoute-ingress"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+homepage.workspace = true
+publish.workspace = true
+description = "HTTP ingress for coderoute's three wire dialects."
+
+[dependencies]
+coderoute-core.workspace = true
+coderoute-catalog.workspace = true
+coderoute-egress.workspace = true
+coderoute-cache.workspace = true
+coderoute-fingerprint.workspace = true
+coderoute-loop.workspace = true
+coderoute-router.workspace = true
+coderoute-store.workspace = true
+coderoute-tenant.workspace = true
+
+axum.workspace = true
+tower.workspace = true
+tower-http.workspace = true
+http.workspace = true
+bytes.workspace = true
+futures.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+time.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+tracing.workspace = true

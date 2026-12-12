@@ -1,0 +1,19 @@
+[package]
+name = "coderoute-learn"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+homepage.workspace = true
+publish.workspace = true
+description = "Evidence admission for learned route prediction."
+
+[dependencies]
+coderoute-core.workspace = true
+coderoute-store.workspace = true
+
+[dev-dependencies]
+coderoute-catalog.workspace = true
+coderoute-router.workspace = true

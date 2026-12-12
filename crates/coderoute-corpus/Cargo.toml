@@ -1,0 +1,17 @@
+[package]
+name = "coderoute-corpus"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+homepage.workspace = true
+publish.workspace = true
+description = "The embedded internal benchmark: application-development setups across ecosystems and kinds of work."
+
+[dependencies]
+coderoute-core.workspace = true
+coderoute-fingerprint.workspace = true
+serde.workspace = true
+serde_json.workspace = true

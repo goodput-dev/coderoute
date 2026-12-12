@@ -1,0 +1,184 @@
+# coderoute configuration.
+#
+# Two conventions to be aware of before editing:
+#
+#   1. API keys are never values in this file — only the *name* of the
+#      environment variable that holds them. Config files get pasted into
+#      issues; credentials should not travel with them.
+#
+#   2. Anything that can change a response defaults to off or to shadow mode.
+#      Cache serving and loop interruption can each corrupt a run, so they are
+#      switched on deliberately after the trace data justifies it, never by
+#      inheriting a default.
+#
+# Unknown keys are rejected rather than ignored: a typo in a safety switch that
+# silently does nothing is how `cache.serve` ends up enabled by accident.
+
+[server]
+bind = "127.0.0.1:8787"
+auth_token_env = "CODEROUTE_API_KEY"
+# Agent requests are genuinely large: a 1M-token context is tens of megabytes.
+max_body_bytes = 67108864
+# An agentic turn at high effort can legitimately run for many minutes.
+request_timeout_secs = 1800
+
+[deployment]
+# `single_node` keeps session state in process and traces in SQLite — what the
+# eval rig runs against. `clustered` moves both to shared backends so
+# prefix-chain session identity survives across instances (milestone M7).
+mode = "single_node"
+
+# --- Upstreams -------------------------------------------------------------
+#
+# Set the API key environment variable named by each enabled upstream before
+# routing to it.
+
+[upstreams.openrouter]
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+enabled = true
+# `GET /api/v1/models` is PUBLIC — 338 models with per-token prices and per-model
+# input_cache_read / input_cache_write rates, no credential needed. Only inference
+# needs the key. Fetching the catalogue anyway is what makes E[cost | m] defined at
+# all; without it the router had no priced model to compare and its own traces read
+# "no priced comparison was possible" on every decision.
+catalogue_public = true
+
+[upstreams.ollama_cloud]
+# Ollama Cloud authenticates differently per host, and both paths are needed:
+# these keys work against `ollama.com/v1/chat/completions`, while the
+# `api.ollama.com` host accepts only the native `/api/chat` shape.
+base_url = "https://ollama.com/v1"
+native_fallback_url = "https://api.ollama.com"
+api_key_env = "OLLAMA_API_KEY"
+enabled = true
+
+# OpenCode Go — a subscription over 25 curated open models, OpenAI-compatible.
+#
+# A second subscription upstream alongside Ollama Cloud, and the reason it was worth adding: a single
+# throttled account had become the binding constraint on every measurement in M5. Billed by subscription
+# with usage limits rather than per request, so `CostBasis::Subscription` applies and there are no
+# per-token rates to rank on — success is the only informative axis, exactly as for Ollama.
+#
+# Wire ids are bare (`qwen3.8-max`). The `opencode-go/` prefix seen in opencode's own configuration is
+# its provider-qualified name for the TUI and is rejected by this endpoint.
+[upstreams.opencode_go]
+base_url = "https://opencode.ai/zen/go/v1"
+api_key_env = "OPENCODE_API_KEY"
+enabled = true
+
+# Hetzner Experiments Platform — four open-weight models on an OpenAI-compatible surface.
+# Free while experimental, with pooled limits of 10M input and 200k output tokens per minute. The
+# provider publishes exact model ids but not tool metadata, so `coderoute models --probe-tools` records
+# acceptance before an agentic request can use a model. The token itself belongs only in the environment.
+[upstreams.hetzner]
+base_url = "https://inference.hetzner.com/api/v1"
+api_key_env = "HETZNER_API_KEY"
+enabled = true
+
+# --- Model catalog ---------------------------------------------------------
+
+[catalog]
+refresh_secs = 3600
+overlay_path = "models.overlay.toml"
+# A stale price is far better than an outage.
+serve_stale_on_error = true
+
+# --- Routing ---------------------------------------------------------------
+
+[router]
+# `rules` is greedy over the best trusted evidence. `ucb` explicitly explores;
+# `gbdt` is rejected until trained-artifact loading exists.
+policy = "rules"
+# Tool-result outcomes are collected in either mode. They default to shadow because
+# live measurements found that this missing-not-at-random signal can rank models backwards.
+implicit_outcomes = "shadow"
+profile = "coding"
+health_floor = 0.5
+default_output_reservation = 8192
+# Tokens the provider adds that never appear in the request body. Ignoring this
+# is how a request passes preflight and then fails upstream at the boundary.
+provider_overhead_tokens = 512
+# Cache-driven switch hysteresis. With a ~15k-token stable prefix, moving to a
+# 5x cheaper model costs ~2.5x MORE on the switching turn, because a cache write
+# on the challenger outweighs a cache read on the incumbent. Turning this off
+# routes every step independently, thrashes the upstream prefix cache, and can
+# cost more than a fixed model — kept switchable so the bench can measure
+# exactly that.
+switch_hysteresis = true
+assumed_remaining_turns = 8.0
+max_escalations_per_session = 2
+
+# --- Response cache --------------------------------------------------------
+
+[cache]
+# Off: an unsafe hit returns a wrong answer, which outweighs any saving until
+# the trace data shows the hit criteria are sound.
+serve = false
+# On: evaluate hits and record what *would* have been served. This is how the
+# unsafe-hit rate gets measured at zero risk.
+shadow = true
+max_entries = 100000
+ttl_secs = 3600
+# The riskiest tier, separately gated.
+semantic = false
+semantic_threshold = 0.97
+
+# --- Metrics ---------------------------------------------------------------
+
+[metrics]
+enabled = true
+# Off: tenant names, volumes and spend are CUSTOMER DATA, and a scrape endpoint is
+# the kind of thing that ends up reachable. Aggregates are always served — an
+# operator watching for a billing gap does not need to know whose it is.
+per_tenant = false
+
+# --- Fair-share admission --------------------------------------------------
+
+[admission]
+# Off: enabling this changes the failure mode of every request under load, so it
+# ships measurable-first like the cache and the loop detector.
+enforce = false
+# On: count what would have been refused, at no risk to live traffic.
+shadow = true
+tenant_rate_per_sec = 10.0
+# Well above the sustained rate — an agent turn legitimately issues several tool
+# calls at once, and a tight burst would throttle ordinary behaviour.
+tenant_burst = 30.0
+pool_rate_per_sec = 30.0
+pool_burst = 60.0
+# The reservation: concurrent requests one tenant may hold WHILE OTHERS WAIT. This
+# is the setting that prevents starvation; a per-tenant rate alone does not.
+per_tenant_concurrency = 8
+# Backpressure: a hard ceiling on requests in flight across the WHOLE process.
+# The per-tenant reservation cannot provide this — with 8 per tenant and N
+# tenants the global ceiling is 8N, which is not a ceiling. Each in-flight
+# request holds a task, a connection and a 64KB streaming tail buffer.
+max_in_flight = 512
+
+# --- Loop detection --------------------------------------------------------
+
+[loop_detector]
+# Off: a false positive kills a working run, which corrupts a measurement more
+# thoroughly than the wasted spend it prevents.
+interrupt = false
+shadow = true
+repeat_threshold = 3
+window = 12
+
+# --- Wire capture (milestone M0) -------------------------------------------
+
+[capture]
+# Captures contain real prompts and repository contents, so this directory is
+# git-ignored; only a curated, reviewed set is promoted to fixtures/golden.
+dir = "captures"
+bodies = true
+
+# --- Storage ---------------------------------------------------------------
+
+[store]
+url = "data/coderoute.sqlite"
+# Never sampled. With pooled upstream credentials the provider invoice is a
+# single number, so these rows are the only per-tenant cost record that exists —
+# sampling them means being unable to bill or to attribute a regression.
+retain_all_decisions = true

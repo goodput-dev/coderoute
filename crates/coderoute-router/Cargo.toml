@@ -1,0 +1,19 @@
+[package]
+name = "coderoute-router"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+homepage.workspace = true
+publish.workspace = true
+description = "Feasibility filtering, scoring, switch hysteresis, escalation."
+
+[dependencies]
+coderoute-core.workspace = true
+coderoute-catalog.workspace = true
+coderoute-egress.workspace = true
+coderoute-tenant.workspace = true
+serde.workspace = true
+tracing.workspace = true

@@ -1,0 +1,23 @@
+[package]
+name = "coderoute-tenant"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+homepage.workspace = true
+publish.workspace = true
+description = "Tenant identity, authentication, quota, and per-tenant policy."
+
+[dependencies]
+coderoute-core.workspace = true
+serde.workspace = true
+time.workspace = true
+serde_json.workspace = true
+blake3.workspace = true
+dashmap.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+coderoute-cache.workspace = true
